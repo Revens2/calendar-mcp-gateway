@@ -1,0 +1,52 @@
+[Unit]
+Description=Calendar MCP gateway Rust (canary, loopback 18990)
+After=network-online.target calendar-mcp-gateway.service
+Wants=network-online.target
+
+[Service]
+# Canary : ne touche JAMAIS au service prod calendar-mcp-gateway.service.
+# Bascule atomique (apres diff zero + rollback teste) : remplacer
+# CALENDAR_MCP_RS_PORT par 8790 et pointer calendar-mcp-gateway.service vers ce binaire.
+User=calendar-app
+Group=calendar-app
+WorkingDirectory=/opt/calendar-gateway-rs
+Environment=CALENDAR_MCP_RS_ISSUER=https://mymcps.duckdns.org/oauth/calendar
+Environment=CALENDAR_MCP_RS_UPSTREAM=http://127.0.0.1:3000
+Environment=CALENDAR_MCP_RS_PORT=18990
+Environment=CALENDAR_MCP_RS_TOKEN_FILE=/opt/calendar-gateway-rs/.mcp_token
+# Portees du Bearer canary : lecture+ecriture comme le Bearer prod
+# (CALENDAR_MCP_TOKEN_SCOPES), pour un diff contrat zero a portees egales.
+Environment="CALENDAR_MCP_RS_TOKEN_SCOPES=calendar:lecture calendar:ecriture"
+ExecStart=/opt/calendar-gateway-rs/calendar-gateway-rs
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RemoveIPC=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressAllow=localhost
+IPAddressDeny=any
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+SystemCallArchitectures=native
+ReadWritePaths=/opt/calendar-gateway-rs
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,35 @@
+[package]
+name = "calendar-gateway-rs"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT OR Apache-2.0"
+description = "Facade Rust calendar-gateway : mcp-framework-rs + upstream docker fige"
+publish = false
+
+[workspace]
+
+[lib]
+name = "calendar_gateway_rs"
+path = "src/lib.rs"
+
+[[bin]]
+name = "calendar-gateway-rs"
+path = "src/main.rs"
+
+[dependencies]
+mcp-core = { path = "../clones/mcp-framework-rs/crates/mcp-core", version = "0.1.0" }
+mcp-http = { path = "../clones/mcp-framework-rs/crates/mcp-http", version = "0.1.0" }
+mcp-auth = { path = "../clones/mcp-framework-rs/crates/mcp-auth", version = "0.1.0" }
+mcp-observe = { path = "../clones/mcp-framework-rs/crates/mcp-observe", version = "0.1.0" }
+mcp-gateway = { path = "../clones/mcp-framework-rs/crates/mcp-gateway", version = "0.1.0" }
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8" }
+tracing = { version = "0.1" }
+serde_json = { version = "1" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+axum = { version = "0.8" }
+tower = { version = "0.5", features = ["full"] }
+serde_json = { version = "1" }
