@@ -18,11 +18,11 @@ name = "calendar-gateway-rs"
 path = "src/main.rs"
 
 [dependencies]
-mcp-core = { path = "../clones/mcp-framework-rs/crates/mcp-core", version = "0.1.0" }
-mcp-http = { path = "../clones/mcp-framework-rs/crates/mcp-http", version = "0.1.0" }
-mcp-auth = { path = "../clones/mcp-framework-rs/crates/mcp-auth", version = "0.1.0" }
-mcp-observe = { path = "../clones/mcp-framework-rs/crates/mcp-observe", version = "0.1.0" }
-mcp-gateway = { path = "../clones/mcp-framework-rs/crates/mcp-gateway", version = "0.1.0" }
+mcp-core = { git = "https://github.com/Revens2/mcp-framework-rs", rev = "a0c35f6db66640a2022daa01a93cef24789343e1", version = "0.1.0" }
+mcp-http = { git = "https://github.com/Revens2/mcp-framework-rs", rev = "a0c35f6db66640a2022daa01a93cef24789343e1", version = "0.1.0" }
+mcp-auth = { git = "https://github.com/Revens2/mcp-framework-rs", rev = "a0c35f6db66640a2022daa01a93cef24789343e1", version = "0.1.0" }
+mcp-observe = { git = "https://github.com/Revens2/mcp-framework-rs", rev = "a0c35f6db66640a2022daa01a93cef24789343e1", version = "0.1.0" }
+mcp-gateway = { git = "https://github.com/Revens2/mcp-framework-rs", rev = "a0c35f6db66640a2022daa01a93cef24789343e1", version = "0.1.0" }
 tokio = { version = "1", features = ["full"] }
 axum = { version = "0.8" }
 tracing = { version = "0.1" }
