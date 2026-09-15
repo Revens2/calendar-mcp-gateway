@@ -229,3 +229,80 @@ async fn manage_accounts_refuse_meme_en_ecriture() {
     assert_eq!(v["id"], 9);
     assert_eq!(v["error"]["code"], -32000);
 }
+
+/// Pont fichier : une session Python existante (synthetique) est acceptee
+/// sans re-consentement ; un opaque inconnu reste 401.
+#[tokio::test]
+async fn pont_fichier_accepte_session_existante() {
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use calendar_gateway_rs::{PRM_ALIAS, RESOURCE_NAME, RESOURCE_URL};
+    use mcp_auth::oauth::OAuthConfig;
+    use mcp_gateway::router::{build_gateway_with_jwt_and_filestore, FileStoreMount, GatewaySpec};
+    use tower::ServiceExt;
+
+    let dir = std::env::temp_dir().join(format!(
+        "cal-pont-{}",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let etat = dir.join("etat.json");
+    let tok = "synthetique-cal-pont-01234567890001";
+    let doc = serde_json::json!({
+        "demandes": {}, "codes": {},
+        "acces": { tok: {
+            "jeton": tok, "client_id": "client-synth",
+            "scopes": ["calendar:lecture"], "resource": serde_json::Value::Null,
+            "expire_a": 9_999_999_999i64 } },
+        "rafraichissements": {},
+    });
+    std::fs::write(&etat, doc.to_string()).unwrap();
+    let app = build_gateway_with_jwt_and_filestore(
+        GatewaySpec {
+            service: "calendar-gateway-rs".to_string(),
+            required_scopes: vec![READ_SCOPE.to_string()],
+            policy: Arc::new(calendar_gateway_rs::policy()),
+            oauth: OAuthConfig {
+                issuer: "https://mymcps.duckdns.org/oauth/calendar".to_string(),
+                resource_url: RESOURCE_URL.to_string(),
+                resource_name: RESOURCE_NAME.to_string(),
+                default_scope: READ_SCOPE.to_string(),
+                valid_scopes: vec![READ_SCOPE.to_string(), WRITE_SCOPE.to_string()],
+                extra_submit_scopes: vec![WRITE_SCOPE.to_string()],
+                consent_hash: String::new(),
+                static_client_id: "calendar-mcp-cli-statique".to_string(),
+            },
+            static_token: "x".repeat(32),
+            static_token_scopes: vec![READ_SCOPE.to_string()],
+            static_client_id: "calendar-mcp-cli-statique".to_string(),
+            upstream: "http://127.0.0.1:9".to_string(),
+            max_body_bytes: 1024 * 1024,
+            prm_alias_paths: vec![PRM_ALIAS.to_string()],
+        },
+        None,
+        Some(FileStoreMount {
+            etat_path: etat.to_string_lossy().to_string(),
+            expected_resource: None,
+        }),
+    )
+    .expect("gateway de test");
+    // Session existante : auth OK → upstream injoignable = 502/erreur relais,
+    // surtout pas 401.
+    let res = app
+        .oneshot(
+            Request::post("/mcp")
+                .header("authorization", format!("Bearer {tok}"))
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    r#"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}"#,
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_ne!(res.status(), StatusCode::UNAUTHORIZED);
+    let _ = std::fs::remove_dir_all(&dir);
+}

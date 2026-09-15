@@ -17,6 +17,9 @@ Environment=CALENDAR_MCP_RS_TOKEN_FILE=/opt/calendar-gateway-rs/.mcp_token
 # Portees du Bearer canary : lecture+ecriture comme le Bearer prod
 # (CALENDAR_MCP_TOKEN_SCOPES), pour un diff contrat zero a portees egales.
 Environment="CALENDAR_MCP_RS_TOKEN_SCOPES=calendar:lecture calendar:ecriture"
+# Pont fichier OAuth (transition, read-only) : sessions Python existantes
+# acceptees sans re-consentement. Meme User que le Python (0600).
+Environment=CALENDAR_MCP_RS_OAUTH_ETAT=/opt/calendar-mcp/oauth/etat.json
 ExecStart=/opt/calendar-gateway-rs/calendar-gateway-rs
 Restart=always
 RestartSec=3

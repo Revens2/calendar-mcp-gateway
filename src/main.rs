@@ -10,6 +10,9 @@
 //! * `CALENDAR_MCP_RS_TOKEN` (>= 32 car.) OU `CALENDAR_MCP_RS_TOKEN_FILE`
 //!   (defaut `/opt/calendar-gateway-rs/.mcp_token`) — fail-closed,
 //! * `CALENDAR_MCP_RS_CONSENT_HASH` (empreinte PBKDF2, vide = consentement refuse).
+//! * `CALENDAR_MCP_RS_OAUTH_ETAT` (defaut `/opt/calendar-mcp/oauth/etat.json` :
+//!   pont READ-ONLY vers le magasin Python, sessions existantes sans
+//!   re-consentement ; vide = pont desactive).
 
 use std::sync::Arc;
 
@@ -62,6 +65,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         unsafe { std::env::set_var("CALENDAR_MCP_RS_UPSTREAM", "http://127.0.0.1:3000") };
     }
+    // Pont fichier OAuth (transition) : Python = AS/control-plane, Rust =
+    // data-plane. Meme utilisateur UNIX que le Python (fichiers 0600).
+    if std::env::var("CALENDAR_MCP_RS_OAUTH_ETAT")
+        .unwrap_or_default()
+        .trim()
+        .is_empty()
+    {
+        unsafe {
+            std::env::set_var(
+                "CALENDAR_MCP_RS_OAUTH_ETAT",
+                "/opt/calendar-mcp/oauth/etat.json",
+            )
+        };
+    }
     let token = load_static_token().map_err(|e| {
         tracing::error!("fail-closed: pas de Bearer valide");
         std::io::Error::new(std::io::ErrorKind::PermissionDenied, e)
@@ -77,27 +94,33 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let port = env.port;
     let upstream_log = env.upstream.clone();
-    let app = mcp_gateway::router::build_gateway(GatewaySpec {
-        service: "calendar-gateway-rs".to_string(),
-        required_scopes: vec![READ_SCOPE.to_string()],
-        policy: Arc::new(calendar_gateway_rs::policy()),
-        oauth: OAuthConfig {
-            issuer: env.issuer,
-            resource_url: RESOURCE_URL.to_string(),
-            resource_name: RESOURCE_NAME.to_string(),
-            default_scope: READ_SCOPE.to_string(),
-            valid_scopes: vec![READ_SCOPE.to_string(), WRITE_SCOPE.to_string()],
-            extra_submit_scopes: vec![WRITE_SCOPE.to_string()],
-            consent_hash: env.consent_hash,
+    let jwt = mcp_gateway::config::jwt_config(&env);
+    let mount = mcp_gateway::config::filestore_mount(&env);
+    let app = mcp_gateway::router::build_gateway_with_jwt_and_filestore(
+        GatewaySpec {
+            service: "calendar-gateway-rs".to_string(),
+            required_scopes: vec![READ_SCOPE.to_string()],
+            policy: Arc::new(calendar_gateway_rs::policy()),
+            oauth: OAuthConfig {
+                issuer: env.issuer,
+                resource_url: RESOURCE_URL.to_string(),
+                resource_name: RESOURCE_NAME.to_string(),
+                default_scope: READ_SCOPE.to_string(),
+                valid_scopes: vec![READ_SCOPE.to_string(), WRITE_SCOPE.to_string()],
+                extra_submit_scopes: vec![WRITE_SCOPE.to_string()],
+                consent_hash: env.consent_hash,
+                static_client_id: "calendar-mcp-cli-statique".to_string(),
+            },
+            static_token: env.static_token,
+            static_token_scopes: env.token_scopes,
             static_client_id: "calendar-mcp-cli-statique".to_string(),
+            upstream: env.upstream,
+            max_body_bytes: mcp_http::hardening::DEFAULT_MAX_BODY_BYTES,
+            prm_alias_paths: vec![PRM_ALIAS.to_string()],
         },
-        static_token: env.static_token,
-        static_token_scopes: env.token_scopes,
-        static_client_id: "calendar-mcp-cli-statique".to_string(),
-        upstream: env.upstream,
-        max_body_bytes: mcp_http::hardening::DEFAULT_MAX_BODY_BYTES,
-        prm_alias_paths: vec![PRM_ALIAS.to_string()],
-    })?;
+        jwt,
+        mount,
+    )?;
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port)).await?;
     tracing::info!(
         port,
